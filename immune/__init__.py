@@ -18,6 +18,7 @@ Slice A (core) public API::
 from .attacks import (
     ATTACK_SPREAD,
     DEFAULT_DIM,
+    GENERATION_TICKS,
     SELF_CENTER,
     SELF_SPREAD,
     STRAINS,
@@ -44,6 +45,7 @@ __all__ = [
     "ATTACK_SPREAD",
     "DEFAULT_BOUNDS",
     "DEFAULT_DIM",
+    "GENERATION_TICKS",
     "DEFAULT_MEMORY_RADIUS",
     "DEFAULT_RADIUS",
     "SELF_CENTER",

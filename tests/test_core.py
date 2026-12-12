@@ -306,15 +306,27 @@ class TestAttacks(unittest.TestCase):
         self.assertEqual(random.random(), expected)
 
     def test_strain_selectors_agree(self):
+        # Generation 0 of the alpha lineage is alpha itself.
         by_name = attack_traffic(random.Random(6), 20, "alpha")
-        by_index = attack_traffic(random.Random(6), 20, 0)
+        by_generation = attack_traffic(random.Random(6), 20, 0)
         by_object = attack_traffic(random.Random(6), 20, STRAINS["alpha"])
-        self.assertEqual(by_name, by_index)
+        self.assertEqual(by_name, by_generation)
         self.assertEqual(by_name, by_object)
         with self.assertRaises(ValueError):
             get_strain("omega")
         with self.assertRaises(ValueError):
-            get_strain(99)
+            get_strain(-1)
+
+    def test_integer_strain_is_drifting_generation(self):
+        # Higher generations have mutated further from the initial strain;
+        # a large generation is effectively a new strain (benchmark model).
+        gen0 = strain_center(0)
+        gen5 = strain_center(5)
+        gen10 = strain_center(10)
+        self.assertGreater(distance(gen0, gen5), 0.15)
+        self.assertGreater(distance(gen0, gen10), distance(gen0, gen5))
+        self.assertGreater(distance(gen5, gen10), 0.15)
+        self.assertEqual(get_strain(3).name, "alpha-gen3")
 
     def test_strains_are_distinct_and_away_from_self(self):
         centers = [strain_center(name) for name in STRAINS]

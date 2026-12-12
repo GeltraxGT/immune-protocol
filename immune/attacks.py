@@ -11,6 +11,11 @@ features; they are not captures of real network traffic.
   learned at tick 0 progressively stops matching it.  Drift reflects off
   the walls of the hypercube instead of pinning to them, so a strain keeps
   moving on long horizons rather than freezing in a corner.
+* An integer ``strain`` selects a *generation* of the primary lineage
+  (``alpha``): generation ``g`` is alpha after ``g * GENERATION_TICKS``
+  ticks of drift.  Generation 0 is the initial strain; a large generation
+  index is a far-mutated descendant -- effectively a new strain.  Named
+  strains (``"beta"`` etc.) are distinct lineages at their own centres.
 
 All randomness flows through the caller's ``rng``; there is no global RNG
 state, so every generator is deterministic given its seed.
@@ -128,14 +133,24 @@ STRAINS: dict[str, Strain] = {
     ),
 }
 
-#: Strain names in a stable order, for integer strain selectors.
+#: Strain names in a stable order.
 STRAIN_NAMES: tuple[str, ...] = tuple(STRAINS)
+
+#: Ticks of drift per generation for integer (generation) strain selectors.
+GENERATION_TICKS = 5
 
 StrainLike = Union[Strain, str, int]
 
 
 def get_strain(strain: StrainLike) -> Strain:
-    """Resolve a strain selector (``Strain``, name, or index) to a Strain."""
+    """Resolve a strain selector to a :class:`Strain`.
+
+    Selectors: a ``Strain`` (itself), a built-in name (``"alpha"`` …
+    ``"delta"``, distinct lineages), or a non-negative int *generation*
+    of the primary (alpha) lineage -- generation ``g`` is alpha drifted
+    by ``g * GENERATION_TICKS`` ticks, so larger generations are more
+    mutated and a large index is effectively a new strain.
+    """
     if isinstance(strain, Strain):
         return strain
     if isinstance(strain, str):
@@ -146,12 +161,18 @@ def get_strain(strain: StrainLike) -> Strain:
                 f"unknown strain {strain!r}; known: {sorted(STRAINS)}"
             ) from None
     if isinstance(strain, int) and not isinstance(strain, bool):
-        if 0 <= strain < len(STRAIN_NAMES):
-            return STRAINS[STRAIN_NAMES[strain]]
-        raise ValueError(
-            f"strain index {strain} out of range 0..{len(STRAIN_NAMES) - 1}"
+        if strain < 0:
+            raise ValueError(f"strain generation must be >= 0, got {strain}")
+        base = STRAINS["alpha"]
+        return Strain(
+            name=f"alpha-gen{strain}",
+            center=base.center_at(strain * GENERATION_TICKS),
+            drift=base.drift,
+            spread=base.spread,
         )
-    raise TypeError(f"strain must be a Strain, name, or index, got {type(strain).__name__}")
+    raise TypeError(
+        f"strain must be a Strain, name, or generation int, got {type(strain).__name__}"
+    )
 
 
 def _check_n_dim(n: int, dim: int) -> None:
@@ -186,8 +207,9 @@ def attack_traffic(
     """Return ``n`` simulated attack points from ``strain`` at ``tick``.
 
     ``strain`` may be a :class:`Strain`, a built-in name (``"alpha"`` …
-    ``"delta"``), or an index into :data:`STRAIN_NAMES`.  Larger ``tick``
-    means the strain has mutated further from its original centre.
+    ``"delta"``), or an int generation of the alpha lineage (see
+    :func:`get_strain`).  Larger ``tick`` means the strain has mutated
+    further from its centre at tick 0.
     """
     _check_n_dim(n, dim)
     resolved = get_strain(strain)
@@ -210,6 +232,7 @@ def strain_center(
 __all__ = [
     "ATTACK_SPREAD",
     "DEFAULT_DIM",
+    "GENERATION_TICKS",
     "SELF_CENTER",
     "SELF_SPREAD",
     "STRAINS",
